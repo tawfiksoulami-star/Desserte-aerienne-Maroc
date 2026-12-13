@@ -81,6 +81,9 @@
       }
     }
     await S.persist().catch(() => {});
+    const hasRef = files.some(f => f.sheets.some(sh => sh.type === 'aeroports'));
+    const hasOag = files.some(f => f.sheets.some(sh => sh.type === 'oag'));
+    if (hasOag && !hasRef && !importFiles._auto) { importFiles._auto = true; try { await loadRef(); } finally { importFiles._auto = false; } return; }
     rebuild();
     toast(`${ok} fichier(s) intégré(s). Vérifiez le compte rendu.`);
   }
@@ -272,6 +275,7 @@
     if (!keepFilters) { filt.year = ''; filt.carrier = ''; }
     $('#results').hidden = false;
     $('#res-title').textContent = result.routeLabel;
+    $('#link-warning').hidden = result.oagHasCodes || !db.oag.length;
     $('#res-sub').innerHTML = `${esc(result.originLabel)} ${both ? '⇄' : '→'} ${esc(result.destLabel)}<br>${both ? 'Les deux sens sont <strong>cumulés</strong> pour les vols et sièges.' : 'Sens <strong>unique</strong> : seuls les vols de ' + esc(o) + ' vers ' + esc(d) + ' sont comptés.'} Liaison directe uniquement.`;
     $('#coverage-list').innerHTML = C.YEARS.map(y => `<li><strong>${y}</strong> : ${esc(result.coverage[y].text)}${result.coverage[y].partial && result.coverage[y].text !== 'Aucune donnée OAG' ? ' — <em>année partielle</em>' : ''}</li>`).join('') +
       `<li>Registre ONMT : ${result.onmtYears.length ? 'années ' + esc(result.onmtYears.join(', ')) : 'aucune année'}</li>`;
@@ -310,7 +314,7 @@
       rows.forEach(r => {
         const i = result.supported.indexOf(r);
         const flags = (PERIM[r.perimetre] ? `<span class="tag warn" title="Montant couvrant plusieurs routes, non réparti">${PERIM[r.perimetre]}</span>` : '') + (r.aid_type ? `<span class="tag" title="${esc(r.aid_type)}">${esc(r.aid_type.split(' ')[0])}</span>` : '') + (r.warnings.length ? '<span class="tag warn">à vérifier</span>' : '');
-        t1 += `<tr data-t="1" data-i="${i}" tabindex="0"><td>${r.year}<br><small>${esc(r.period)}</small></td><td>${esc(r.carrier)}${result.both ? `<br><small class="muted">${esc(r.route_doc)}</small>` : ''}${flags ? '<br>' + flags : ''}</td><td class="num">${fmt(r.seats_contract)}</td><td class="num">${fmt(r.flights)}</td><td class="num">${fmt(r.seats)}${r.oagNote ? `<br><small class="muted">${esc(r.oagNote)}</small>` : ''}</td><td class="num">${amt(r.hors)}</td><td class="num">${amt(r.horsEur)}</td><td class="num">${amt(r.cpp)}</td><td class="num"><strong>${amt(r.total)}</strong></td><td class="small">${esc(r.nature)}</td><td><button class="link" type="button">Voir</button></td></tr>`;
+        t1 += `<tr data-t="1" data-i="${i}" tabindex="0"><td>${r.year}<br><small>${esc(r.period)}</small></td><td>${esc(r.carrier)}${result.both ? `<br><small class="muted">${esc(r.route_doc)}</small>` : ''}${flags ? '<br>' + flags : ''}</td><td class="num">${fmt(r.seats_contract)}</td>${r.oagAbsent ? '<td colspan="2" class="nd" title="La compagnie n’a aucun vol programmé sur cette route dans OAG pour cette saison">Absent d’OAG</td>' : `<td class="num">${fmt(r.flights)}</td><td class="num">${fmt(r.seats)}${r.oagNote ? `<br><small class="muted">${esc(r.oagNote)}</small>` : ''}</td>`}<td class="num">${amt(r.hors)}</td><td class="num">${amt(r.horsEur)}</td><td class="num">${amt(r.cpp)}</td><td class="num"><strong>${amt(r.total)}</strong></td><td class="small">${esc(r.nature)}</td><td><button class="link" type="button">Voir</button></td></tr>`;
       });
     }
     $('#t1').innerHTML = t1 + '</tbody>';
@@ -442,14 +446,16 @@
     rebuild();
     toast(settings.cppEmptyMeansZero ? 'CPP vide = 0 : totaux CPP inclus calculés.' : 'CPP vide = non renseigné : totaux CPP inclus non disponibles.');
   });
-  $('#load-ref').addEventListener('click', async () => {
+  async function loadRef() {
     try {
       const res = await fetch('referentiels/correspondance_proposee_A_VALIDER.xlsx', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const blob = await res.blob();
       await importFiles([new File([blob], 'correspondance_proposee_A_VALIDER.xlsx')]);
-    } catch (err) { toast('Table de correspondance introuvable : ' + (err.message || err), 6000); }
-  });
+      toast('Correspondance OAG ↔ codes IATA chargée (à valider).');
+    } catch (err) { toast('Table de correspondance introuvable : ' + (err.message || err), 6000); rebuild(); }
+  }
+  $('#load-ref').addEventListener('click', loadRef);
 
   // ------------------------------------------------------------- divers
   const fileInput = $('#file-input');

@@ -114,3 +114,4 @@ nav.bottom a.active { color: var(--brand); font-weight: 600; }
 .table-wrap > table { min-width: 720px; }
 .table-wrap.preview > table, dialog .table-wrap > table { min-width: 0; }
 td .status + br + small, td small.muted { display: inline-block; min-width: 180px; }
+.warn-box { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
