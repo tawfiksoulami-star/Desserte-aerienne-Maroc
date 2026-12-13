@@ -196,7 +196,7 @@ t('contrats : en-têtes réels détectés, ligne Total ignorée, OAG par noms + 
     ['Cie Beta', 'Aéroport A1', 'Ville A', 'France', 'Aéroport R', 'Ville R', 'Morocco', 2, 360, 'Winter 2024'],
     [], ['Data copyright 2026. OAG Aviation Worldwide Ltd.']];
   const ref = [['Code IATA', 'Nom OAG'], ['XXA', 'Aéroport A1'], ['XXR', 'Aéroport R']];
-  const sc = sheet('Partenariats', ct), so = sheet('Export', og), sr = sheet('Correspondance aeroports', ref);
+  const sc = sheet('Contrats', ct), so = sheet('Export', og), sr = sheet('Correspondance aeroports', ref);
   assert.strictEqual(sc.type, 'onmt'); assert.strictEqual(so.type, 'oag'); assert.strictEqual(so.headerRow, 4); assert.strictEqual(sr.type, 'aeroports');
   assert.strictEqual(sc.mapping.amount_cpp, undefined);
   const d2 = C.buildDatabase([{ name: 'c.xlsx', sheets: [sc] }, { name: 'o.xlsx', sheets: [so] }, { name: 'r.xlsx', sheets: [sr] }]);

@@ -11,12 +11,12 @@ Application web installable (PWA), en français, pour analyser une liaison aéri
 - `sw.js` + `manifest.webmanifest` : installation et fonctionnement hors ligne (seule l’application est mise en cache, jamais les données).
 - `vendor/xlsx.full.min.js` : SheetJS 0.20.3 (licence Apache 2.0, paquet npm `@e965/xlsx`, republication de la version officielle).
 
-## Fichiers analysés (décembre 2026)
+## Confidentialité des données
 
-- **OAG** (`OAG2022…2026_JobId*.xlsx`) : exports « Schedules Power Table », vols directs vers le Maroc (sens unique, arrivée au Maroc, y compris les vols intérieurs). Une ligne par compagnie, aéroport de départ, aéroport d’arrivée et saison IATA (Summer / Winter). Mesures : fréquences et sièges. Il s’agit d’horaires publiés (vols programmés) et non de vols réalisés. Les exports ne contiennent **pas de codes IATA** : seulement des noms d’aéroports et de compagnies.
-- **contrats ONMT.xlsx** (feuille « Partenariats ») : une ligne par compagnie, route (codes IATA origine→destination) et saison (S22, W22, S22/W22…), avec les sièges contractuels, la contribution unitaire et le « Global Budget attribué » dans la devise du contrat (€, MAD, £, $, CAD), les équivalents MAD et € calculés dans le fichier, et « Budget € y compris CPP » renseigné sur 167 lignes seulement. Les années 2016 à 2021 et la ligne « Total » sont exclues des analyses.
-- **Année** = année aéronautique (été S + hiver W suivant), comme dans OAG et dans la colonne « Année » des contrats : aucune conversion en année civile.
-- **Correspondance** : `referentiels/correspondance_proposee_A_VALIDER.xlsx` relie les noms OAG aux codes IATA. Elle provient de références publiques, pas des documents fournis : elle est à valider (bouton dans l’onglet Données). Un réexport OAG avec les colonnes de codes la rend inutile.
+Ce dépôt et le site publié ne contiennent **que le code**. Les fichiers OAG et ONMT ne sont jamais versionnés (voir `.gitignore`) ni envoyés : ils sont importés dans l'application et restent dans le navigateur de l'appareil.
+
+- **Année** = année aéronautique (saison été S + saison hiver W suivante) : aucune conversion en année civile.
+- **Correspondance** : `referentiels/correspondance_proposee_A_VALIDER.xlsx` relie des noms d'aéroports et de compagnies aux codes IATA publics ; elle est à valider.
 
 ## Données attendues
 
