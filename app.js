@@ -353,6 +353,8 @@
       });
     }
     $('#t1').innerHTML = t1 + '</tbody>';
+    const hb = $('#t1-hints'); const hs = result.hints || [];
+    hb.hidden = !hs.length; hb.innerHTML = hs.map(x => esc(x)).join('<br>');
     const tots = result.totals.filter(t => !filt.year || String(t.year) === filt.year);
     $('#t1-totals').innerHTML = tots.length && !filt.carrier ? '<p class="small"><strong>Sous-totaux par année</strong> (montants « route » uniquement ; montants multi-routes ou marché exclus ; une ligne par devise, sans conversion) :</p><ul class="small">' + tots.map(t => `<li>${t.year} · ${esc(t.component)} : ${t.total == null ? '' : fmt(t.total) + ' ' + esc(t.currency)}${t.note ? ' <em>' + esc(t.note) + '</em>' : ''}</li>`).join('') + '</ul>' : '';
 
