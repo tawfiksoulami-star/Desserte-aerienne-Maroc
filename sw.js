@@ -1,9 +1,9 @@
 /* Service worker : met en cache l'application elle-même (jamais les données) pour un usage hors ligne. */
-const CACHE = 'desserte-app-v10';
+const CACHE = 'desserte-app-v11';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'lib/core.js', 'lib/store.js',
   'vendor/xlsx.full.min.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'referentiels/correspondance_proposee_A_VALIDER.xlsx'
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'referentiels/correspondance.js'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

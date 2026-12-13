@@ -105,7 +105,7 @@
       }
     }
     await S.persist().catch(() => {});
-    const hasRef = files.some(f => /^correspondance/i.test(f.name) || f.sheets.some(sh => sh.type === 'aeroports' && /correspondance/i.test(sh.name)));
+    const hasRef = files.some(f => f.sheets.some(sh => sh.type === 'aeroports' && /correspondance/i.test(sh.name) && sh.rows.length > 1));
     const hasOag = files.some(f => f.sheets.some(sh => sh.type === 'oag'));
     if (hasOag && !hasRef && !importFiles._auto) { importFiles._auto = true; try { await loadRef(); } finally { importFiles._auto = false; } return; }
     rebuild();
@@ -500,11 +500,15 @@
     toast(settings.cppEmptyMeansZero ? 'CPP vide = 0 : totaux CPP inclus calculés.' : 'CPP vide = non renseigné : totaux CPP inclus non disponibles.');
   });
   async function loadRef() {
+    // La table est intégrée au code (referentiels/correspondance.js) : certains réseaux filtrent le
+    // téléchargement des fichiers .xlsx et renvoyaient un fichier vide.
     try {
-      const res = await fetch('referentiels/correspondance_proposee_A_VALIDER.xlsx', { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const blob = await res.blob();
-      await importFiles([new File([blob], 'correspondance_proposee_A_VALIDER.xlsx')]);
+      const ref = window.REF_CORRESPONDANCE;
+      if (!ref) throw new Error('table absente');
+      const wb = XLSX.utils.book_new();
+      for (const [name, aoa] of Object.entries(ref)) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), name);
+      const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+      await importFiles([new File([buf], 'correspondance_proposee_A_VALIDER.xlsx')]);
       toast('Correspondance OAG ↔ codes IATA chargée (à valider).');
     } catch (err) { toast('Table de correspondance introuvable : ' + (err.message || err), 6000); rebuild(); }
   }
@@ -530,6 +534,12 @@
     try { settings = Object.assign(settings, (await S.getSetting('options')) || {}); $('#cpp-zero').checked = !!settings.cppEmptyMeansZero; } catch (e) { /* réglages par défaut */ }
     try { files = await S.allFiles(); } catch (e) { console.error(e); files = []; toast('Stockage local indisponible (navigation privée ?) : les données ne seront pas conservées.', 8000); }
     // Réparation : feuille enregistrée sans colonnes reconnues (mauvaise ligne d'en-tête) → en-tête retrouvé automatiquement.
+    // Copie vide de la correspondance (téléchargement filtré par le réseau) : on la remplace.
+    const emptyRef = files.filter(f => /^correspondance_proposee/i.test(f.name) && !f.sheets.some(sh => sh.type === 'aeroports' && sh.rows.length > 1));
+    if (emptyRef.length) {
+      for (const f of emptyRef) { try { await S.deleteFile(f.name); } catch (e) { console.error(e); } }
+      files = files.filter(f => !emptyRef.includes(f));
+    }
     if (typeof C.findHeaderRow === 'function') for (const f of files) try {
       let fixed = false;
       for (let i = 0; i < f.sheets.length; i++) {
@@ -550,6 +560,9 @@
       if (fixed) { try { await S.putFile(f); } catch (e) { console.error(e); } }
     } catch (e) { console.error('Réparation ignorée', e); }
     rebuild();
+    const hasOag = files.some(f => f.sheets.some(sh => sh.type === 'oag'));
+    const hasRef = files.some(f => f.sheets.some(sh => sh.type === 'aeroports' && /correspondance/i.test(sh.name) && sh.rows.length > 1));
+    if (hasOag && !hasRef) loadRef();
     show((location.hash || '#analyse').slice(1));
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('sw.js').then(() => renderPrivacy()).catch(err => console.warn('SW', err));
