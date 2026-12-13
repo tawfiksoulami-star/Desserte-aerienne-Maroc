@@ -47,6 +47,9 @@
       const old = prev && prev.sheets.find(s => s.name === name);
       return Object.assign(configureSheet(name, rows, old), { rowOffset: rng.s.r, colOffset: rng.s.c });
     });
+    // Un seul registre de contrats par classeur : les autres feuilles au même format (extraits, détails de TCD)
+    // feraient doublon. On garde « Partenariats » s'il existe, sinon la plus grande ; l'utilisateur peut changer.
+    oneRegistry(sheets);
     return { name: file.name, size: file.size, importedAt: new Date().toISOString(), sheets };
   }
 
@@ -54,7 +57,7 @@
   function configureSheet(name, rows, old) {
     const headerRow = C.detectHeaderRow(rows);
     const headers = (rows[headerRow] || []).map(x => (x == null ? '' : x instanceof Date ? x.toISOString().slice(0, 10) : String(x)));
-    if (old && JSON.stringify(old.headers) === JSON.stringify(headers)) {
+    if (old && old.manual && JSON.stringify(old.headers) === JSON.stringify(headers)) {
       return Object.assign({}, old, { rows, headers });
     }
     const type = C.guessSheetType(headers, name);
@@ -68,6 +71,14 @@
     let wide = [];
     if (type === 'oag' && mapping.period == null) wide = C.detectWidePeriods(rows[headerRow] || []);
     return { name, rows, headerRow, headers, type, mapping, wide, measure: 'flights' };
+  }
+
+  function oneRegistry(sheets) {
+    const reg = sheets.filter(s => s.type === 'onmt' && !s.manual);
+    if (reg.length < 2) return false; // déjà fait : les autres sont marquées autoIgnored
+    const keep = reg.find(s => /partenariat/i.test(s.name)) || reg.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
+    for (const s of reg) if (s !== keep) { s.type = 'ignorer'; s.mapping = {}; s.autoIgnored = `Même format que « ${keep.name} » (extrait probable) : ignorée pour éviter un double comptage.`; }
+    return true;
   }
 
   configureSheet.fix = (name, rows, headerRow, type) => {
@@ -94,7 +105,7 @@
       }
     }
     await S.persist().catch(() => {});
-    const hasRef = files.some(f => f.sheets.some(sh => sh.type === 'aeroports'));
+    const hasRef = files.some(f => /^correspondance/i.test(f.name) || f.sheets.some(sh => sh.type === 'aeroports' && /correspondance/i.test(sh.name)));
     const hasOag = files.some(f => f.sheets.some(sh => sh.type === 'oag'));
     if (hasOag && !hasRef && !importFiles._auto) { importFiles._auto = true; try { await loadRef(); } finally { importFiles._auto = false; } return; }
     rebuild();
@@ -128,6 +139,7 @@
     const d = h('details', { class: 'sheet' });
     const nb = sh.rows.length - sh.headerRow - 1;
     d.appendChild(h('summary', null, `Feuille « ${esc(sh.name)} » · <em>${esc(C.SHEET_TYPES[sh.type])}</em> · ${nb} ligne(s)`));
+    if (sh.autoIgnored) d.appendChild(h('p', { class: 'small muted' }, esc(sh.autoIgnored)));
     const body = h('div', { class: 'sheet-body' });
     const typeSel = h('select');
     for (const [k, v] of Object.entries(C.SHEET_TYPES)) typeSel.appendChild(h('option', Object.assign({ value: k }, k === sh.type ? { selected: '' } : {}), esc(v)));
@@ -183,7 +195,7 @@
 
     const apply = h('button', { type: 'button', class: 'primary small-btn' }, 'Appliquer');
     apply.addEventListener('click', async () => {
-      sh.type = typeSel.value;
+      sh.type = typeSel.value; sh.manual = true; delete sh.autoIgnored;
       sh.headerRow = Math.max(0, (+hdr.value || 1) - 1 - (sh.rowOffset || 0));
       sh.headers = (sh.rows[sh.headerRow] || []).map(x => (x == null ? '' : x instanceof Date ? x.toISOString().slice(0, 10) : String(x)));
       sh.mapping = {};
@@ -502,6 +514,12 @@
     // Réparation : feuille enregistrée sans colonnes reconnues (mauvaise ligne d'en-tête) → en-tête retrouvé automatiquement.
     for (const f of files) {
       let fixed = false;
+      for (let i = 0; i < f.sheets.length; i++) {
+        if (f.sheets[i].manual || f.sheets[i].autoIgnored) continue;
+        const re = Object.assign(configureSheet(f.sheets[i].name, f.sheets[i].rows, null), { rowOffset: f.sheets[i].rowOffset, colOffset: f.sheets[i].colOffset });
+        if (re.type !== f.sheets[i].type || re.headerRow !== f.sheets[i].headerRow) { f.sheets[i] = re; fixed = true; }
+      }
+      if (oneRegistry(f.sheets)) fixed = true;
       for (let i = 0; i < f.sheets.length; i++) {
         const sh = f.sheets[i];
         if (sh.type === 'ignorer' || Object.keys(sh.mapping || {}).length >= 3) continue;
