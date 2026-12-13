@@ -351,28 +351,31 @@
       : a.st.startsWith('nul') ? ' <span class="tag" title="Cellule CPP vide : pas de campagne publi-promotionnelle">vide = 0</span>' : '';
     return `${fmt(a.v)} ${esc(a.cur || '')}${tag}`;
   }
+  function seatCost(r) {
+    const c = C.costPerSeat(r);
+    return c.v == null ? amt(c) : `${c.v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${esc(c.cur || '')}`;
+  }
   const PERIM = { 'multi-routes': 'plusieurs routes', 'marché': 'marché', 'global': 'global' };
 
   function renderTables() {
     const s = result.supported.filter(pass), o = result.others.filter(pass);
     const yearsShown = filt.year ? [+filt.year] : C.YEARS;
 
-    let t1 = '<thead><tr><th>Année · saison</th><th>Compagnie</th><th>Sièges contrat</th><th>Vols OAG</th><th>Sièges OAG</th><th>ONMT hors CPP</th><th>Hors CPP en €</th><th>CPP</th><th>Total CPP inclus</th><th>Nature</th><th>Sources</th></tr></thead><tbody>';
+    let t1 = '<thead><tr><th>Année · saison</th><th>Compagnie</th><th>Sièges contrat</th><th>Vols OAG</th><th>Sièges OAG</th><th>Coût au siège CPP inclus</th><th>Sources</th></tr></thead><tbody>';
     for (const y of yearsShown) {
       const rows = s.filter(r => r.year === y);
-      if (!rows.length) { t1 += `<tr class="empty"><td>${y}</td><td colspan="10" class="muted">Aucune contribution ONMT identifiée pour cette route dans les fichiers fournis${result.onmtYears.includes(y) ? '' : ' (aucun document ONMT importé pour ' + y + ')'}.</td></tr>`; continue; }
+      if (!rows.length) { t1 += `<tr class="empty"><td>${y}</td><td colspan="6" class="muted">Aucune contribution ONMT identifiée pour cette route dans les fichiers fournis${result.onmtYears.includes(y) ? '' : ' (aucun document ONMT importé pour ' + y + ')'}.</td></tr>`; continue; }
       rows.forEach(r => {
         const i = result.supported.indexOf(r);
         const flags = (PERIM[r.perimetre] ? `<span class="tag warn" title="Montant couvrant plusieurs routes, non réparti">${PERIM[r.perimetre]}</span>` : '') + (r.aid_type ? `<span class="tag" title="${esc(r.aid_type)}">${esc(r.aid_type.split(' ')[0])}</span>` : '') + (r.warnings.length ? '<span class="tag warn">à vérifier</span>' : '');
-        t1 += `<tr data-t="1" data-i="${i}" tabindex="0"><td>${r.year}<br><small>${esc(r.period)}</small></td><td>${esc(r.carrier)}${result.both ? `<br><small class="muted">${esc(r.route_doc)}</small>` : ''}${flags ? '<br>' + flags : ''}</td><td class="num">${fmt(r.seats_contract)}</td>${r.oagAbsent ? '<td colspan="2" class="nd" title="La compagnie n’a aucun vol programmé sur cette route dans OAG pour cette saison">Absent d’OAG</td>' : `<td class="num">${fmt(r.flights)}</td><td class="num">${fmt(r.seats)}${r.oagNote ? `<br><small class="muted">${esc(r.oagNote)}</small>` : ''}</td>`}<td class="num">${amt(r.hors)}</td><td class="num">${amt(r.horsEur)}</td><td class="num">${amt(r.cpp)}</td><td class="num"><strong>${amt(r.total)}</strong></td><td class="small">${esc(r.nature)}</td><td><button class="link" type="button">Voir</button></td></tr>`;
+        t1 += `<tr data-t="1" data-i="${i}" tabindex="0"><td>${r.year}<br><small>${esc(r.period)}</small></td><td>${esc(r.carrier)}${result.both ? `<br><small class="muted">${esc(r.route_doc)}</small>` : ''}${flags ? '<br>' + flags : ''}</td><td class="num">${fmt(r.seats_contract)}</td>${r.oagAbsent ? '<td colspan="2" class="nd" title="La compagnie n’a aucun vol programmé sur cette route dans OAG pour cette saison">Absent d’OAG</td>' : `<td class="num">${fmt(r.flights)}</td><td class="num">${fmt(r.seats)}${r.oagNote ? `<br><small class="muted">${esc(r.oagNote)}</small>` : ''}</td>`}<td class="num"><strong>${seatCost(r)}</strong></td><td><button class="link" type="button">Voir</button></td></tr>`;
       });
     }
     $('#t1').innerHTML = t1 + '</tbody>';
     const hb = $('#t1-hints'); const hs = result.hints || [];
     const hs2 = (result.widened ? [result.widened] : []).concat(hs);
     hb.hidden = !hs2.length; hb.innerHTML = hs2.map(x => esc(x)).join('<br>');
-    const tots = result.totals.filter(t => !filt.year || String(t.year) === filt.year);
-    $('#t1-totals').innerHTML = tots.length && !filt.carrier ? '<p class="small"><strong>Sous-totaux par année</strong> (montants « route » uniquement ; montants multi-routes ou marché exclus ; une ligne par devise, sans conversion) :</p><ul class="small">' + tots.map(t => `<li>${t.year} · ${esc(t.component)} : ${t.total == null ? '' : fmt(t.total) + ' ' + esc(t.currency)}${t.note ? ' <em>' + esc(t.note) + '</em>' : ''}</li>`).join('') + '</ul>' : '';
+    $('#t1-totals').innerHTML = ''; // détail des montants : dans « Voir » et dans l’export Excel
 
     let t2 = '<thead><tr><th>Année · saison</th><th>Compagnie</th><th>Vols OAG</th><th>Sièges OAG</th><th>Statut du soutien ONMT</th><th>Sources</th></tr></thead><tbody>';
     for (const y of yearsShown) {
@@ -401,6 +404,7 @@
       html += '<table class="kv">' +
         row('Route du contrat', esc(r.route_doc) + ` <small>(${esc(r.perimetre)})</small>`) +
         (r.aid_type ? row('Type d’aide (code du fichier)', esc(r.aid_type)) : '') +
+        row('<strong>Coût au siège CPP inclus</strong>', `<strong>${seatCost(r)}</strong> <small>(total CPP inclus ÷ sièges contractuels)</small>`) +
         row('Sièges contractuels', fmt(r.seats_contract)) +
         row('Contribution unitaire / siège', r.unit_contribution == null ? fmt(null) : fmt(r.unit_contribution) + ' ' + esc(r.currency)) +
         row('Hors CPP (devise du contrat)', amt(r.hors) + ` <small>(${esc(r.hors.st)})</small>`) +

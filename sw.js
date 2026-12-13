@@ -1,5 +1,5 @@
 /* Service worker : met en cache l'application elle-même (jamais les données) pour un usage hors ligne. */
-const CACHE = 'desserte-app-v11';
+const CACHE = 'desserte-app-v12';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'lib/core.js', 'lib/store.js',
   'vendor/xlsx.full.min.js', 'manifest.webmanifest',
