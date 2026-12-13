@@ -307,6 +307,21 @@
   // ------------------------------------------------------------ analyse
   function runAnalysis(o, d, both, keepFilters) {
     result = C.analyzeRoute(db, { origin: o, dest: d, bothDirections: both });
+    // Aucun contrat sur l'aéroport choisi mais un contrat sur un autre aéroport de la même ville
+    // (ex. JFK choisi, contrat sur Newark) : on élargit automatiquement à toute la ville.
+    let widened = '';
+    if (!result.supported.length) {
+      const grp = k => { const a = db.airports.get(k); if (!a || !a.city || String(k).startsWith('G:')) return k; const g = 'G:' + a.city + ' | ' + (a.country || ''); return C.expandAirportKey(db, g).length > 1 ? g : k; };
+      const o2 = grp(o), d2 = grp(d);
+      if (o2 !== o || d2 !== d) {
+        const r2 = C.analyzeRoute(db, { origin: o2, dest: d2, bothDirections: both });
+        if (r2.supported.length) {
+          widened = `Aucun contrat sur ${C.airportLabel(db, o)} → ${C.airportLabel(db, d)} ; contrat(s) trouvé(s) sur un autre aéroport de la même ville : résultats affichés pour ${r2.routeLabel}.`;
+          result = r2; o = o2; d = d2;
+        }
+      }
+    }
+    result.widened = widened;
     if (!keepFilters) { filt.year = ''; filt.carrier = ''; }
     $('#results').hidden = false;
     $('#res-title').textContent = result.routeLabel;
@@ -354,7 +369,8 @@
     }
     $('#t1').innerHTML = t1 + '</tbody>';
     const hb = $('#t1-hints'); const hs = result.hints || [];
-    hb.hidden = !hs.length; hb.innerHTML = hs.map(x => esc(x)).join('<br>');
+    const hs2 = (result.widened ? [result.widened] : []).concat(hs);
+    hb.hidden = !hs2.length; hb.innerHTML = hs2.map(x => esc(x)).join('<br>');
     const tots = result.totals.filter(t => !filt.year || String(t.year) === filt.year);
     $('#t1-totals').innerHTML = tots.length && !filt.carrier ? '<p class="small"><strong>Sous-totaux par année</strong> (montants « route » uniquement ; montants multi-routes ou marché exclus ; une ligne par devise, sans conversion) :</p><ul class="small">' + tots.map(t => `<li>${t.year} · ${esc(t.component)} : ${t.total == null ? '' : fmt(t.total) + ' ' + esc(t.currency)}${t.note ? ' <em>' + esc(t.note) + '</em>' : ''}</li>`).join('') + '</ul>' : '';
 
