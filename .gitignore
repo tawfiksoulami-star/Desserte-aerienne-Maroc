@@ -1,0 +1,9 @@
+# Ne jamais versionner de données confidentielles
+*.xlsx
+!referentiels/correspondance_proposee_A_VALIDER.xlsx
+*.xls
+*.csv
+*.pdf
+*.pptx
+*.docx
+.DS_Store

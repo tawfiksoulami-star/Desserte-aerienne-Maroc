@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Confidentialité : aucune requête réseau vers un tiers ; les données restent dans le navigateur. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b3a5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Desserte Maroc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Desserte aérienne Maroc</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="" width="28" height="28">
+    <div><strong>Desserte aérienne Maroc</strong><small>OAG × ONMT · 2022–2026</small></div>
+  </div>
+  <span class="badge-local" title="Les fichiers et montants sont traités et conservés uniquement sur cet appareil.">🔒 Local</span>
+</header>
+
+<main>
+  <!-- ======================= ANALYSE ======================= -->
+  <section id="view-analyse" class="view active" aria-labelledby="nav-analyse">
+    <div id="empty-hint" class="notice" hidden>
+      Aucune donnée importée. Ouvrez l’onglet <a href="#donnees" data-nav="donnees">Données</a> pour importer les fichiers OAG et ONMT.
+    </div>
+
+    <form id="route-form" class="card route-form" autocomplete="off">
+      <div class="field">
+        <label for="origin">Aéroport d’origine</label>
+        <div class="ac"><input id="origin" type="text" placeholder="Code IATA, ville ou nom" required aria-autocomplete="list" aria-controls="origin-list"><ul id="origin-list" class="ac-list" role="listbox" hidden></ul></div>
+      </div>
+      <button type="button" id="swap" class="swap" title="Inverser le trajet" aria-label="Inverser le trajet">⇅</button>
+      <div class="field">
+        <label for="dest">Aéroport de destination</label>
+        <div class="ac"><input id="dest" type="text" placeholder="Code IATA, ville ou nom" required aria-autocomplete="list" aria-controls="dest-list"><ul id="dest-list" class="ac-list" role="listbox" hidden></ul></div>
+      </div>
+      <label class="check"><input type="checkbox" id="both"> Regrouper les deux sens (aller + retour cumulés)</label>
+      <button type="submit" class="primary">Analyser la route</button>
+    </form>
+
+    <div id="results" hidden>
+      <div class="card">
+        <h2 id="res-title"></h2>
+        <p id="res-sub" class="muted"></p>
+        <details class="coverage"><summary>Périodes couvertes par les données OAG</summary><ul id="coverage-list"></ul></details>
+        <div class="filters">
+          <div class="chips" id="year-chips" role="group" aria-label="Filtrer par année"></div>
+          <select id="carrier-filter" aria-label="Filtrer par compagnie"><option value="">Toutes les compagnies</option></select>
+          <button type="button" id="export" class="secondary">⬇ Export Excel</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>1. Compagnies soutenues par l’ONMT</h3>
+        <p class="muted small">Une ligne par contribution identifiée (année, compagnie, document). Touchez une ligne pour voir les sources et le détail du calcul.</p>
+        <div class="table-wrap"><table id="t1"></table></div>
+        <div id="t1-totals"></div>
+      </div>
+
+      <div class="card">
+        <h3>2. Autres compagnies desservant la route</h3>
+        <p class="muted small">« Absence de soutien confirmée » : établie par un document. « Aucun soutien identifié dans les fichiers fournis » : l’information est seulement absente.</p>
+        <div class="table-wrap"><table id="t2"></table></div>
+      </div>
+
+      <div class="card" id="carrier-level-card" hidden>
+        <h3>Contrats au niveau d’un marché ou sans route précisée</h3>
+        <p class="muted small">Montants couvrant un pays d’origine entier (codes XFR, XGB…) ou une compagnie sans route. Ils peuvent inclure cette liaison mais ne lui sont pas attribués et ne sont jamais répartis.</p>
+        <div class="table-wrap"><table id="t3"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= DONNÉES ======================= -->
+  <section id="view-donnees" class="view" aria-labelledby="nav-donnees">
+    <div class="card">
+      <h2>Importer ou actualiser les fichiers</h2>
+      <p class="muted small">Formats : .xlsx, .xls, .csv. Les fichiers sont lus dans ce navigateur et ne sont envoyés nulle part. Un fichier portant le même nom remplace la version précédente.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="file-input" multiple accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+        <span>📂 Choisir des fichiers ou les déposer ici</span>
+      </label>
+      <div class="row-actions">
+        <button type="button" id="template" class="secondary">Modèle de registre ONMT (.xlsx)</button>
+        <button type="button" id="load-ref" class="secondary">Charger la correspondance OAG ↔ IATA proposée (à valider)</button>
+        <button type="button" id="wipe" class="danger">Effacer toutes les données</button>
+      </div>
+      <label class="check small"><input type="checkbox" id="cpp-zero" checked> CPP (campagne publi-promotionnelle) : une cellule « y compris CPP » vide vaut 0 (règle validée). Décocher pour l’afficher « Non renseigné ».</label>
+    </div>
+
+    <div class="card">
+      <h2>Fichiers intégrés</h2>
+      <p class="muted small">Pour chaque feuille, vérifiez le type et la correspondance des colonnes, puis touchez « Appliquer ». Les réglages sont mémorisés.</p>
+      <div id="files-list"><p class="muted">Aucun fichier.</p></div>
+    </div>
+
+    <div class="card">
+      <h2>Compte rendu d’intégration</h2>
+      <div id="report"><p class="muted">Aucun import.</p></div>
+    </div>
+
+    <div class="card">
+      <h2>Anomalies et divergences <span id="anom-count" class="pill"></span></h2>
+      <div class="filters"><select id="anom-filter" aria-label="Filtrer par catégorie"><option value="">Toutes les catégories</option></select></div>
+      <div id="anomalies"><p class="muted">Aucune.</p></div>
+    </div>
+  </section>
+
+  <!-- ======================= CONFIDENTIALITÉ ======================= -->
+  <section id="view-confidentialite" class="view" aria-labelledby="nav-confidentialite">
+    <div class="card prose">
+      <h2>Confidentialité</h2>
+      <ul>
+        <li><strong>Traitement local.</strong> Les fichiers OAG et ONMT sont lus et analysés dans le navigateur de cet appareil. L’application n’envoie aucune donnée à un serveur : aucune requête réseau n’est autorisée en dehors du chargement de l’application elle-même (politique de sécurité du contenu).</li>
+        <li><strong>Stockage.</strong> Les données importées sont conservées dans la base locale du navigateur (IndexedDB) de cet appareil uniquement, pour fonctionner hors ligne. Elles ne sont pas synchronisées.</li>
+        <li><strong>Aucun montant dans le code.</strong> Le code publié de l’application ne contient aucune donnée : héberger l’application ne publie aucun document ni montant.</li>
+        <li><strong>Exports.</strong> Les fichiers Excel exportés contiennent les montants : traitez-les comme des documents confidentiels.</li>
+        <li><strong>Effacement.</strong> Le bouton « Effacer toutes les données » supprime définitivement les fichiers et réglages de cet appareil.</li>
+        <li><strong>Appareil partagé.</strong> Sur un appareil partagé, effacez les données après usage ou utilisez un profil personnel.</li>
+      </ul>
+      <h3>État</h3>
+      <ul id="privacy-status"></ul>
+      <h3>Méthode</h3>
+      <ul>
+        <li>Aucune donnée n’est inventée ; une valeur manquante s’affiche « Non disponible », jamais zéro.</li>
+        <li>Une contribution couvrant plusieurs routes est affichée telle quelle, signalée, et n’est jamais répartie.</li>
+        <li>CPP = campagne publi-promotionnelle. Elle est lue dans la colonne « Budget € y compris CPP » (CPP = cette colonne − « Budget € ») ; une cellule vide vaut 0.</li>
+        <li>Les filiales sont rattachées à la maison mère du contrat (ex. Ryanair UK → Ryanair, Wizz Air UK/Malta → Wizz Air, TUI Airways/TUI fly Belgium → TUI). Les contrats TUI par marché (XFR, XGB, XBE, XNL, XDE) couvrent toutes les routes du marché et ne sont pas répartis.</li>
+        <li>Les CPP ne sont jamais ajoutés à un total qui les inclut déjà ; en cas d’incohérence, le total du document est conservé et signalé.</li>
+        <li>Les devises ne sont jamais additionnées entre elles ; les totaux sont présentés par devise et par nature de montant.</li>
+        <li>Les saisons IATA ne sont pas converties en années civiles.</li>
+        <li>Lorsque des données réalisées et programmées coexistent pour la même période, seules les réalisées sont comptées.</li>
+        <li>Les contributions ONMT sont rattachées à une liaison sans tenir compte du sens (une contribution « A-B » couvre la liaison), et ne sont comptées qu’une fois lorsque les deux sens sont regroupés.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom" aria-label="Navigation">
+  <a href="#analyse" id="nav-analyse" data-nav="analyse" class="active">🔎<span>Analyse</span></a>
+  <a href="#donnees" id="nav-donnees" data-nav="donnees">🗂️<span>Données</span></a>
+  <a href="#confidentialite" id="nav-confidentialite" data-nav="confidentialite">🔒<span>Confidentialité</span></a>
+</nav>
+
+<dialog id="detail" aria-labelledby="detail-title">
+  <form method="dialog"><button class="close" aria-label="Fermer">✕</button></form>
+  <h2 id="detail-title">Sources</h2>
+  <div id="detail-body"></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="lib/core.js"></script>
+<script src="lib/store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

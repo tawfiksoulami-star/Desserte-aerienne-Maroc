@@ -1,0 +1,17 @@
+{
+  "name": "Desserte aérienne Maroc — OAG × ONMT",
+  "short_name": "Desserte Maroc",
+  "description": "Analyse de la desserte aérienne du Maroc et des contributions ONMT 2022–2026. Traitement local, aucune donnée envoyée.",
+  "lang": "fr",
+  "start_url": "./index.html#analyse",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f7fa",
+  "theme_color": "#0b3a5b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
