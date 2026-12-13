@@ -512,7 +512,7 @@
     try { settings = Object.assign(settings, (await S.getSetting('options')) || {}); $('#cpp-zero').checked = !!settings.cppEmptyMeansZero; } catch (e) { /* réglages par défaut */ }
     try { files = await S.allFiles(); } catch (e) { console.error(e); files = []; toast('Stockage local indisponible (navigation privée ?) : les données ne seront pas conservées.', 8000); }
     // Réparation : feuille enregistrée sans colonnes reconnues (mauvaise ligne d'en-tête) → en-tête retrouvé automatiquement.
-    for (const f of files) {
+    if (typeof C.findHeaderRow === 'function') for (const f of files) try {
       let fixed = false;
       for (let i = 0; i < f.sheets.length; i++) {
         if (f.sheets[i].manual || f.sheets[i].autoIgnored) continue;
@@ -530,7 +530,7 @@
         }
       }
       if (fixed) { try { await S.putFile(f); } catch (e) { console.error(e); } }
-    }
+    } catch (e) { console.error('Réparation ignorée', e); }
     rebuild();
     show((location.hash || '#analyse').slice(1));
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
