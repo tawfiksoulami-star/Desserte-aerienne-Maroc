@@ -1,0 +1,33 @@
+name: Publier sur GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier qu'aucun fichier de données n'est publié
+        run: |
+          if git ls-files | grep -iE '\.(xls|xlsx|csv|pdf|pptx|docx)$' | grep -v '^referentiels/correspondance_proposee_A_VALIDER.xlsx$'; then
+            echo "Fichier de données détecté : publication annulée"; exit 1; fi
+      - name: Préparer le site (code de l'application uniquement)
+        run: |
+          mkdir _site
+          cp -r index.html app.js styles.css sw.js manifest.webmanifest lib vendor icons referentiels .nojekyll _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
