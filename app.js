@@ -259,7 +259,7 @@
     const draw = () => {
       if (!db) return;
       items = C.searchAirports(db, input.value, 12);
-      list.innerHTML = items.map((a, i) => `<li role="option" data-i="${i}"${i === idx ? ' aria-selected="true"' : ''}><strong>${esc(a.code || '—')}</strong> ${esc(a.name || '')}${a.city ? ` <small>${esc(a.city)}${a.country ? ', ' + esc(a.country) : ''}</small>` : ''}</li>`).join('') || '<li class="muted">Aucun aéroport correspondant dans les données importées</li>';
+      list.innerHTML = items.map((a, i) => `<li role="option" data-i="${i}"${i === idx ? ' aria-selected="true"' : ''}><strong>${esc(a.group ? '★' : (a.code || '—'))}</strong> ${esc(a.name || '')}${a.city ? ` <small>${esc(a.city)}${a.country ? ', ' + esc(a.country) : ''}</small>` : ''}</li>`).join('') || '<li class="muted">Aucun aéroport correspondant dans les données importées</li>';
       list.hidden = false;
     };
     input.addEventListener('input', () => { delete input.dataset.code; idx = -1; draw(); });
@@ -282,7 +282,7 @@
     const v = input.value.trim();
     if (/^[A-Za-z]{3}$/.test(v) && db.airports.has(v.toUpperCase())) return v.toUpperCase();
     const m = C.searchAirports(db, v, 2);
-    if (m.length === 1) return m[0].code;
+    if (m.length === 1) return m[0].key;
     return null;
   }
 
@@ -311,7 +311,7 @@
     $('#results').hidden = false;
     $('#res-title').textContent = result.routeLabel;
     $('#link-warning').hidden = result.oagHasCodes || !db.oag.length;
-    $('#res-sub').innerHTML = `${esc(result.originLabel)} ${both ? '⇄' : '→'} ${esc(result.destLabel)}<br>${both ? 'Les deux sens sont <strong>cumulés</strong> pour les vols et sièges.' : 'Sens <strong>unique</strong> : seuls les vols de ' + esc(o) + ' vers ' + esc(d) + ' sont comptés.'} Liaison directe uniquement.`;
+    $('#res-sub').innerHTML = `${esc(result.originLabel)} ${both ? '⇄' : '→'} ${esc(result.destLabel)}<br>${both ? 'Les deux sens sont <strong>cumulés</strong> pour les vols et sièges.' : 'Sens <strong>unique</strong> : seuls les vols de ' + esc(String(o).replace(/^[NG]:/, '').replace(/ \| .*$/, '')) + ' vers ' + esc(String(d).replace(/^[NG]:/, '').replace(/ \| .*$/, '')) + ' sont comptés.'} Liaison directe uniquement.`;
     $('#coverage-list').innerHTML = C.YEARS.map(y => `<li><strong>${y}</strong> : ${esc(result.coverage[y].text)}${result.coverage[y].partial && result.coverage[y].text !== 'Aucune donnée OAG' ? ' — <em>année partielle</em>' : ''}</li>`).join('') +
       `<li>Registre ONMT : ${result.onmtYears.length ? 'années ' + esc(result.onmtYears.join(', ')) : 'aucune année'}</li>`;
     // filtres

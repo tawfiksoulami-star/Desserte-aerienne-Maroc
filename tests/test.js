@@ -111,8 +111,11 @@ t('anomalies détectées', () => {
 });
 
 t('autocomplétion : nom, ville, code ; aéroports d’une même ville distincts', () => {
-  const r = C.searchAirports(db, 'ville a').map(a => a.code).sort();
+  const all = C.searchAirports(db, 'ville a');
+  const r = all.filter(a => !a.group).map(a => a.code).sort();
   assert.deepStrictEqual(r, ['XXA', 'XXB']);
+  const g = all.find(a => a.group); // ville à plusieurs aéroports : entrée « tous les aéroports »
+  assert.ok(g); assert.deepStrictEqual(C.expandAirportKey(db, g.key).sort(), ['XXA', 'XXB']);
   assert.strictEqual(C.searchAirports(db, 'xxr')[0].code, 'XXR');
 });
 
