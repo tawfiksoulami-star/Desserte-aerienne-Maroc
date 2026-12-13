@@ -209,4 +209,10 @@ t('contrats : en-têtes réels détectés, ligne Total ignorée, OAG par noms + 
   assert.strictEqual(r.others.find(x => x.carrier === 'Cie Beta').status, 'Aucun soutien identifié dans les fichiers fournis');
   assert.ok(d2.coverage[2024].text.includes('31Mar2024'));
 });
+t('ligne d’en-tête retrouvée quand la ligne choisie n’a pas d’en-têtes', () => {
+  const rows = [['Registre fictif'], [], ['AD/AM', 'Season', 'Compagnie', 'Code origine', 'Code destination', 'Global Budget attribué', 'Devise'], ['AM', 'S22', 'Cie Test', 'XXA', 'XXB', 100, 'EUR']];
+  const best = C.findHeaderRow(rows, 'onmt');
+  assert.strictEqual(best.row, 2); assert.ok(best.count >= 5);
+  assert.strictEqual(Object.keys(C.guessMapping('onmt', rows[3].map(String))).length, 0);
+});
 console.log(`\n${n} tests réussis.`);

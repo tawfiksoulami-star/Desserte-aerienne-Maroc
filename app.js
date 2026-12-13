@@ -58,11 +58,24 @@
       return Object.assign({}, old, { rows, headers });
     }
     const type = C.guessSheetType(headers, name);
-    const mapping = type === 'ignorer' ? {} : C.guessMapping(type, headers);
+    let mapping = type === 'ignorer' ? {} : C.guessMapping(type, headers);
+    if (type !== 'ignorer') {
+      const best = C.findHeaderRow(rows, type);
+      if (best && best.count > Object.keys(mapping).length) {
+        return configureSheet.fix(name, rows, best.row, type);
+      }
+    }
     let wide = [];
     if (type === 'oag' && mapping.period == null) wide = C.detectWidePeriods(rows[headerRow] || []);
     return { name, rows, headerRow, headers, type, mapping, wide, measure: 'flights' };
   }
+
+  configureSheet.fix = (name, rows, headerRow, type) => {
+    const headers = (rows[headerRow] || []).map(x => (x == null ? '' : x instanceof Date ? x.toISOString().slice(0, 10) : String(x)));
+    const mapping = C.guessMapping(type, headers);
+    const wide = type === 'oag' && mapping.period == null ? C.detectWidePeriods(rows[headerRow] || []) : [];
+    return { name, rows, headerRow, headers, type, mapping, wide, measure: 'flights' };
+  };
 
   async function importFiles(list) {
     const arr = Array.from(list);
@@ -127,11 +140,21 @@
     const draw = () => {
       mapBox.innerHTML = '';
       const t = typeSel.value;
-      const hr = Math.max(0, (+hdr.value || 1) - 1 - (sh.rowOffset || 0));
-      const headers = (sh.rows[hr] || []).map(x => (x == null ? '' : x instanceof Date ? x.toISOString().slice(0, 10) : String(x)));
+      let hr = Math.max(0, (+hdr.value || 1) - 1 - (sh.rowOffset || 0));
       if (t === 'ignorer') { mapBox.innerHTML = '<p class="muted small">Feuille ignorée.</p>'; return; }
       const fields = C.FIELDS[t];
-      const guess = (t === sh.type && hr === sh.headerRow) ? sh.mapping : C.guessMapping(t, headers);
+      const hdrOf = r => (sh.rows[r] || []).map(x => (x == null ? '' : x instanceof Date ? x.toISOString().slice(0, 10) : String(x)));
+      let headers = hdrOf(hr);
+      let guess = (t === sh.type && hr === sh.headerRow && Object.keys(sh.mapping || {}).length) ? sh.mapping : C.guessMapping(t, headers);
+      // Ligne choisie sans en-têtes reconnus : on cherche la vraie ligne d'en-tête automatiquement.
+      if (Object.keys(guess).length < 3) {
+        const best = C.findHeaderRow(sh.rows, t);
+        if (best && best.row !== hr && best.count > Object.keys(guess).length) {
+          mapBox.appendChild(h('p', { class: 'warn-box small' }, `Aucune colonne reconnue en ligne ${hr + 1 + (sh.rowOffset || 0)} : les en-têtes ont été trouvés en ligne ${best.row + 1 + (sh.rowOffset || 0)}, utilisée à la place.`));
+          hr = best.row; hdr.value = String(hr + 1 + (sh.rowOffset || 0));
+          headers = hdrOf(hr); guess = C.guessMapping(t, headers);
+        }
+      }
       for (const [key, def] of Object.entries(fields)) {
         const sel = h('select', { 'data-key': key });
         sel.appendChild(h('option', { value: '' }, '— non disponible —'));
@@ -476,6 +499,20 @@
   (async function init() {
     try { settings = Object.assign(settings, (await S.getSetting('options')) || {}); $('#cpp-zero').checked = !!settings.cppEmptyMeansZero; } catch (e) { /* réglages par défaut */ }
     try { files = await S.allFiles(); } catch (e) { console.error(e); files = []; toast('Stockage local indisponible (navigation privée ?) : les données ne seront pas conservées.', 8000); }
+    // Réparation : feuille enregistrée sans colonnes reconnues (mauvaise ligne d'en-tête) → en-tête retrouvé automatiquement.
+    for (const f of files) {
+      let fixed = false;
+      for (let i = 0; i < f.sheets.length; i++) {
+        const sh = f.sheets[i];
+        if (sh.type === 'ignorer' || Object.keys(sh.mapping || {}).length >= 3) continue;
+        const best = C.findHeaderRow(sh.rows, sh.type);
+        if (best && best.count > Object.keys(sh.mapping || {}).length) {
+          f.sheets[i] = Object.assign(configureSheet.fix(sh.name, sh.rows, best.row, sh.type), { rowOffset: sh.rowOffset, colOffset: sh.colOffset });
+          fixed = true;
+        }
+      }
+      if (fixed) { try { await S.putFile(f); } catch (e) { console.error(e); } }
+    }
     rebuild();
     show((location.hash || '#analyse').slice(1));
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
